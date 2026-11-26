@@ -22,7 +22,7 @@ class WindowRule:
     replay: Span
     live: Span
     as_of: int
-    allow_censor: bool
+    allow_censor: bool = True
 
     def __post_init__(self):
         spans = (self.train, self.calibration, self.replay, self.live)
@@ -34,8 +34,12 @@ class WindowRule:
     def folds(self):
         return ('train', self.train), ('calibration', self.calibration), ('replay', self.replay)
 
+    def accepts_censor(self, fold):
+        # 校准区间只认已完工实绩；拟合和回放保留留架单的已耗时下界。
+        return self.allow_censor and fold in ('train', 'replay')
+
     @classmethod
-    def standard(cls, *, allow_censor=False):
+    def standard(cls, *, allow_censor=True):
         train, switch, calibrate, lock, replay, replay_end, shift = (0, 40, 42, 62, 65, 84, 88)
         return cls(Span(train,switch),Span(calibrate,lock),Span(replay,replay_end),Span(shift,3651),96,allow_censor)
 

@@ -77,7 +77,8 @@ def comparison_rows(predictions):
 
 
 def replay_metrics(report):
-    result = [{'label': '回放实绩样本', 'value': report.count}, {'label': '回放绝对误差', 'value': report.mae}]
+    result = [{'label': '回放实绩样本', 'value': report.count}, {'label': '回放绝对误差', 'value': report.mae},
+              {'label': '回放留架单', 'value': report.held_total()}]
     return result
 
 
@@ -87,7 +88,7 @@ def worksheet(documents, as_of):
     if not isinstance(documents, (tuple,list)) or len(documents)==0 or len(documents)>2500:
         raise ValueError('需要有效的单据列表，最多 2500 行')
     base = intake_service.load_samples(documents,as_of)
-    rule = window_contract.WindowRule.standard(allow_censor=False)
+    rule = window_contract.WindowRule.standard()
     release = cohort_service.build_windows(base.entries,replace(rule,as_of=as_of))
     cohort_service.model_inputs(release)
     stat = feature_service.fit_features(release.train)
@@ -130,6 +131,7 @@ def execute(documents, capacity=12, mode='balanced', *, as_of=96):
     operating_rows = dispatch_service.operating_ledger(row_list)
     overtime = calibration_service.boundary_diagnostics(evaluated, 34)
     sector = calibration_service.sector_replay(evaluated, 34)
+    held_rows = calibration_service.held_replay(evaluated)
     operating_shift = monitor_service.shop_floor_shift(features.train, features.live)
     field_evidence = audit_service.sign_field_evidence(row_list, allocation)
     features_glance = feature_service.feature_evidence(state) + feature_service.measure_review(features)
@@ -140,7 +142,7 @@ def execute(documents, capacity=12, mode='balanced', *, as_of=96):
         stage_at(1, f'拟合 {len(windows.train)} 条，校准 {len(windows.calibration)} 条，回放 {len(windows.replay)} 条', cohort_service.window_evidence(windows) + cohort_service.readiness_evidence(windows, as_of)),
         stage_at(2, '特征转换版本 ' + state.fingerprint, features_glance),
         stage_at(3, kernel.name, weight_rows + model_service.inspection_rows(kernel, features) + comparison_rows(scored)),
-        stage_at(4, f'{fitted_calibration.method} · {performance.status} · {performance.count} 条回放实绩', calibration_service.calibration_evidence(performance) + [overtime] + sector),
+        stage_at(4, f'{fitted_calibration.method} · {performance.status} · {performance.count} 条回放实绩 · 留架 {performance.held_total()} 条', calibration_service.calibration_evidence(performance) + [overtime] + sector + held_rows),
         stage_at(5, f'{drift.status} · {len(drift.domain)} 张单据需外推判读', monitor_service.shift_evidence(drift, coverage) + operating_shift),
         stage_at(6, f'本班占用 {allocation.capacity-allocation.balance} / {allocation.capacity} 个工位单位', dispatch_service.action_evidence(allocation) + dispatch_service.operating_group(checked_live, allocation)),
         stage_at(7, f'处置凭证 {closed.stamp} · 额度守恒', audit_service.reconciliation_evidence(closed) + field_evidence['执行业务单']),

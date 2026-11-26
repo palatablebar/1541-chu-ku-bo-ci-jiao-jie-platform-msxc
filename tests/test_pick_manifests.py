@@ -45,6 +45,16 @@ def test_result_requires_mature_timestamp_pair(observation):
     assert report.issues[0].code == 'RESULT_TIMESTAMP_PAIR_REQUIRED'
 
 
+def test_held_wave_keeps_elapsed_age_without_completion_marker(observation):
+    # 留架单只记录封班时的已耗时，observed=false 与已耗时并存。
+    document = {**observation,'observed':False,'outcome':18.5,'result_day':observation['day']+1}
+    row = read_assay(document)
+    assert row.observed is False and row.outcome == 18.5
+    held_without_age = {**observation,'observed':False,'outcome':None,'result_day':None}
+    report = load_samples([held_without_age], 96)
+    assert report.issues[0].code == 'CENSOR_REQUIRES_ELAPSED'
+
+
 def test_numeric_lower_bound_is_inclusive():
     assert number('4','quantity',4,10,integral=True) == 4
     with pytest.raises(ValueError, match='WHOLE_REQUIRED'):

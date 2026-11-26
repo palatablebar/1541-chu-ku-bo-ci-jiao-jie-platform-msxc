@@ -30,3 +30,7 @@ AI/ML · 传统ML · 中型
 | TRAP-44 | 校准样本不足 | 分派前转人工判读并保留原因 | `src/waveclerk/completion_bands/service.py` | `tests/test_completion_bands.py::test_empty_calibration_requires_review` |
 | TRAP-53 | 单条推断与混批 | 复用冻结参数，各条估计完全一致 | `src/waveclerk/handoff_duration/service.py` | `tests/test_handoff_duration.py::test_input_batch_invariance` |
 | TRAP-54 | 特征版本与模型不配对 | 拒绝继续推断并要求重拟合 | `src/waveclerk/handoff_duration/service.py` | `tests/test_handoff_duration.py::test_mismatched_model_input_version_fails` |
+| TRAP-61 | 留架单只报封班已耗时 | 已耗时为右截尾下界，约束过短的估时，不压低更长的估时 | `src/waveclerk/handoff_duration/huber_model.py` | `tests/test_handoff_duration.py::test_held_elapsed_raises_short_estimate_without_dragging_long_estimate` |
+| TRAP-62 | 校准误把留架已耗时当完工 | 校准区间只认已完工实绩 | `src/waveclerk/completion_bands/service.py` | `tests/test_completion_bands.py::test_calibration_band_ignores_held_elapsed_as_result` |
+| TRAP-63 | 回放留架单计入平均误差 | 达缓冲线记迟到否则待定，均不计入误差 | `src/waveclerk/completion_bands/service.py` | `tests/test_completion_bands.py::test_held_replay_never_counts_in_mean_error` |
+| TRAP-64 | 晚到实绩跨窗口补入 | 按窗口终点隔离，晚到实绩不泄漏进拟合或回放 | `src/waveclerk/shift_vintage/service.py` | `tests/test_shift_vintage.py::test_late_result_stays_inside_its_own_window` |

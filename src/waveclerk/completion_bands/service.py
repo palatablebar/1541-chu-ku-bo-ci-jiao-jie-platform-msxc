@@ -53,25 +53,58 @@ def validate_predictions(scored, prepared):
     return tuple(check_point(record, prepared) for record in scored)
 
 
+def held_verdict(point):
+    """回放留架单：按本单装车缓冲线判定迟到或待定。"""
+    if point.raw.observed or point.raw.outcome is None:
+        return None
+    buffer_min = point.raw.input_values[-1] - 6
+    elapsed = point.raw.outcome
+    return '迟到' if elapsed >= buffer_min else '待定'
+
+
+def held_replay(assessments):
+    rows = []
+    for point in assessments:
+        verdict = held_verdict(point)
+        if verdict is None:
+            continue
+        buffer_min = point.raw.input_values[-1] - 6
+        rows.append({'留架单':point.raw.key,'分组':point.raw.cohort,'估计':round(point.estimate,4),
+                     '已耗时':round(point.raw.outcome,4),'装车缓冲线':round(buffer_min,4),
+                     '回放判定':verdict,'是否计入平均误差':False})
+    return rows
+
+
 def performance(assessments):
     differences = []
     covered = []
+    held_late = held_pending = 0
     for view in assessments:
         outcome = view.raw.outcome
-        if outcome is None or not view.raw.observed:
+        if not view.raw.observed:
+            # 留架单的已耗时既不能当完工实绩，也不能计入平均误差。
+            verdict = held_verdict(view)
+            if verdict == '迟到':
+                held_late += 1
+            elif verdict == '待定':
+                held_pending += 1
+            continue
+        if outcome is None:
             continue
         differences.append(view.estimate - outcome)
         if view.lower is not None:
             covered.append(view.lower<=outcome<=view.upper)
     if not differences:
-        return ModelReport('NO_MATURE_RESULT',0,None,None,(),None)
+        return ModelReport('NO_MATURE_RESULT',0,None,None,(),None,held_late,held_pending)
     return ModelReport('READY',len(differences),mean(map(abs,differences)),
-                       sqrt(mean(delta**2 for delta in differences)),(),mean(covered) if covered else None)
+                       sqrt(mean(delta**2 for delta in differences)),(),mean(covered) if covered else None,
+                       held_late,held_pending)
 
 
 def calibration_evidence(report):
     return [{'核验':report.status,'样本':report.count,'平均绝对误差':report.mae,
-             '均方根误差':report.error,'区间覆盖':report.auxiliary}]
+             '均方根误差':report.error,'区间覆盖':report.auxiliary},
+            {'核验':'留架单','迟到':report.held_late,'待定':report.held_pending,'计入平均误差':False}]
 
 
 def sector_replay(checked, line):

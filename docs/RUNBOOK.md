@@ -11,6 +11,8 @@
 
 导入 JSON 对象时 `records` 为 1–2500 条单据，`as_of` 为整数工日；默认第 96 日。额度接受 1–60，策略接受 `balanced` 或 `focus`。入站异常保留于第一环节。整批缺少成熟窗口时响应 422 并给出原因。
 
+封班时仍在拣货的留架单以 `observed: false` 提交，`outcome` 记截至封班的已耗时。回放段会列出每张留架单的估计、已耗时、装车缓冲线与判定（`迟到`/`待定`），并在汇总行注明不计入平均误差；校准只纳入已完工实绩。
+
 ```sh
 docker compose exec -T app python -m waveclerk.entry evaluate --input sample_data/pick_manifests_sample.json --capacity 9
 ```

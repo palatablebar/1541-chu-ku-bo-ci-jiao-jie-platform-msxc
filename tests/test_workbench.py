@@ -1,4 +1,5 @@
 import pytest
+from math import isfinite
 from waveclerk.entry import app
 from waveclerk.pipeline import execute, open_fixture, preview
 
@@ -45,6 +46,34 @@ def test_input_order_cannot_change_disposition():
     backward = execute(list(reversed(dataset['records'])))
     assert forward['run_id'] == backward['run_id']
     assert forward['rows'] == backward['rows']
+
+
+def test_held_waves_preserve_order_independent_disposition():
+    dataset = open_fixture()
+    held = {'WAV-1246', 'WAV-1247', 'WAV-1250'}
+    records = [({**row, 'observed': False} if row['key'] in held else dict(row)) for row in dataset['records']]
+    forward = execute(records)
+    backward = execute(list(reversed(records)))
+    assert forward['run_id'] == backward['run_id']
+    assert forward['rows'] == backward['rows']
+    assert forward['sections'][3]['records'] == backward['sections'][3]['records']
+    assert forward['sections'][4]['records'] == backward['sections'][4]['records']
+
+
+def test_workbench_shows_estimates_and_held_replay_without_counting_them():
+    dataset = open_fixture()
+    held = {'WAV-1246', 'WAV-1247', 'WAV-1250'}
+    records = [({**row, 'observed': False} if row['key'] in held else dict(row)) for row in dataset['records']]
+    output = execute(records)
+    estimates = {row['key']: row['estimate'] for row in output['rows']}
+    assert set(held) & estimates.keys() == set()  # 留架单在回放段，不在当班。
+    replay = output['sections'][4]['records']
+    held_rows = [row for row in replay if '回放判定' in row]
+    assert {row['留架单'] for row in held_rows} == held
+    assert all(row['回放判定'] in {'迟到', '待定'} and row['是否计入平均误差'] is False for row in held_rows)
+    summary = next(row for row in replay if row.get('核验') == '留架单')
+    assert summary['迟到'] + summary['待定'] == len(held)
+    assert all(isfinite(row['estimate']) for row in output['rows'])
 
 
 def test_changed_profile_fetches_matching_stage():

@@ -41,3 +41,8 @@ class ModelReport:
     error: float | None
     buckets: tuple[CalibrationRow, ...]
     auxiliary: int | float | None
+    held_late: int = 0
+    held_pending: int = 0
+
+    def held_total(self):
+        return self.held_late + self.held_pending

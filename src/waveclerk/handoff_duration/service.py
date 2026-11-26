@@ -24,7 +24,9 @@ def fit_model(history, feature_stamp):
     if len(ordered)<8 or not feature_stamp:
         raise ValueError('拟合时段失效或有效连续量测少于八条')
     fitted, details = fit_kernel(ordered)
-    actuals = tuple(item.outcome for item in ordered)
+    # 留架单只记录已耗时，不应当作已完工实绩计入中位和离散度。
+    finished = tuple(item.outcome for item in ordered if item.observed)
+    actuals = finished or tuple(item.outcome for item in ordered)
     centre = median(actuals)
     spread = sqrt(fsum((value-centre)**2 for value in actuals)/len(actuals))
     signature = tuple((item.day,item.key,item.cohort,item.values,item.outcome,item.observed) for item in ordered)

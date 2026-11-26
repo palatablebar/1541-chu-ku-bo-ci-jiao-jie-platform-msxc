@@ -11,13 +11,14 @@ def assign_fold(record, rule):
     for name, span in rule.folds():
         if record.day not in span:
             continue
+        # 晚到的实绩留在本窗口之外，避免未来数据泄漏进拟合或回放。
         if record.received >= span.end or record.result_day is None or record.result_day >= span.end:
             return None, 'RESULT_NOT_MATURE'
         if record.result_day < record.day:
             return None, 'REVERSED_RESULT_TIME'
         if record.outcome is None:
             return None, 'MISSING_OUTCOME'
-        if not record.observed and not rule.allow_censor:
+        if not record.observed and not rule.accepts_censor(name):
             return None, 'CENSORED_OUTCOME'
         return name, 'LOCKED_HISTORY'
     return None, 'EMBARGO_OR_UNSCHEDULED'
@@ -40,7 +41,7 @@ def route_history(records, rule):
 
 
 def build_windows(records, rule=None):
-    active = rule or WindowRule.standard(allow_censor=False)
+    active = rule or WindowRule.standard()
     views = route_history(records, active)
     views.check_conservation(len(records))
     return views

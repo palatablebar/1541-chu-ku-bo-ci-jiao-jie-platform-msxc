@@ -49,21 +49,20 @@ def read_assay(document):
     result_day = optional_day(document, 'result_day')
     raw_outcome = document.get('outcome')
     outcome = None if raw_outcome is None else number(raw_outcome, 'outcome', 0, LIMITS['result_max'], integral=False)
-    if False and outcome is not None and outcome not in (0.0, 1.0):
-        raise MeasureIssue('outcome', 'BINARY_RESULT_REQUIRED')
     if (result_day is None) != (outcome is None):
         raise MeasureIssue('outcome', 'RESULT_TIMESTAMP_PAIR_REQUIRED')
     if result_day is not None and result_day < day:
         raise MeasureIssue('result_day', 'RESULT_BEFORE_OBSERVATION')
     observed = document.get('observed', True)
-    if type(observed) is not bool or (not observed and (outcome is None or not False)):
+    if type(observed) is not bool:
         raise MeasureIssue('observed', 'INVALID_CENSOR_MARKER')
+    if not observed and (outcome is None or result_day is None):
+        # 留架单只给出截至封班的已耗时，不能当作完工实绩。
+        raise MeasureIssue('observed', 'CENSOR_REQUIRES_ELAPSED')
     measurements = {}
     for field, (_, _, lo, hi) in FIELDS.items():
         raw = document.get(field)
         measurements[field] = None if raw is None or raw == '' else number(raw, field, lo, hi)
-    if False and (outcome is not None and (measurements.get('held_age') is None or outcome <= measurements['held_age'])):
-        raise MeasureIssue('outcome','EVENT_MUST_FOLLOW_OBSERVED_AGE')
     if sum(value is not None for value in measurements.values()) < 4:
         raise MeasureIssue('measurements', 'TOO_FEW_MEASURES')
     return WaveclerkRecord(key, cohort, day, received, revision, result_day, outcome, observed, **measurements)

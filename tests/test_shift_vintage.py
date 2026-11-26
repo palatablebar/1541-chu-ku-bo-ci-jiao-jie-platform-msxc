@@ -44,3 +44,18 @@ def test_window_profile_accounts_for_embargo(observation):
 def test_underpopulated_train_rejected(observation):
     with pytest.raises(ValueError,match='16'):
         model_inputs(build_windows((read_assay(observation),)))
+
+
+def test_held_wave_is_kept_in_fit_and_replay_but_not_calibration(observation):
+    held = replace(read_assay({**observation,'day':66,'received':66,'result_day':68,'observed':False}),
+                   key='held')
+    rule = WindowRule.standard()
+    assert assign_fold(held, rule) == ('replay','LOCKED_HISTORY')
+    calibration_held = replace(held, key='cal', day=50, received=50, result_day=52)
+    assert assign_fold(calibration_held, rule) == (None, 'CENSORED_OUTCOME')
+
+
+def test_late_result_stays_inside_its_own_window(observation):
+    # 晚到实绩不能跨窗口补入拟合或回放。
+    late = read_assay({**observation,'day':20,'received':21,'result_day':41,'outcome':20.})
+    assert assign_fold(late, WindowRule.standard()) == (None, 'RESULT_NOT_MATURE')
